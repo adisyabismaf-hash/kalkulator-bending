@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kalkulator Natural Bending</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,"DejaVu Sans",system-ui,sans-serif;color:#0f1e33;background:linear-gradient(160deg,#dbe8fb,#eef3fa 45%,#dff1ea);min-height:100vh;padding:18px 14px}
+main{max-width:430px;margin:0 auto}
+h1{font-size:21px}.sub{font-size:12px;color:#526079;margin:4px 0 12px}
+.card{background:rgba(255,255,255,.78);border:1px solid #fff;border-radius:18px;padding:14px;margin-bottom:10px;box-shadow:0 6px 22px rgba(30,60,110,.10)}
+label{display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#33425c}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.seg button{font:inherit;font-weight:700;font-size:15px;padding:10px 0;border-radius:11px;border:1px solid #c9d4e6;background:#fff;color:#33425c}
+.seg button.on{background:#123a6b;border-color:#123a6b;color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.in{display:flex;align-items:center;background:#fff4ec;border:1.5px solid #f0b48c;border-radius:11px;padding:0 11px}
+input{font:inherit;font-size:22px;font-weight:700;border:0;background:none;width:100%;padding:8px 0;outline:0;color:inherit}
+.in span{color:#7a6a5f;font-weight:700}
+.status{border-radius:18px;padding:14px;margin-bottom:10px;color:#fff;text-align:center}
+.status b{display:block;font-size:24px}.status small{font-size:13px;display:block;margin-top:4px}
+.ok{background:#127a4b}.no{background:#b42318}.idle{background:#64748b}
+svg{display:block;width:100%}
+.row{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid #dde5f0;font-size:13px}
+.row:last-child{border:0}.row strong{font-size:18px}
+.tip{font-size:13px;background:#fdecea;color:#8a1c12;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+details{font-size:12px;color:#33425c}summary{font-weight:700}
+.go{width:100%;margin-top:12px;font:inherit;font-weight:700;font-size:17px;padding:13px;border:0;border-radius:12px;background:#1d63c9;color:#fff}
+.ref{font-size:11px;color:#526079;line-height:1.5;margin-top:12px;border-top:1px solid #cfdbea;padding-top:10px;text-align:center}
+.note{font-size:11px;color:#526079;text-align:center;line-height:1.5}
+</style></head><body><main>
+<p style="background:#fff3cd;border:1px solid #e8c860;color:#6b4e00;border-radius:10px;padding:8px;font-size:12px;font-weight:700;text-align:center;margin-bottom:12px">DRAFT — belum diverifikasi engineer</p>
+<h1>Kalkulator Natural Bending</h1>
+<p class="sub">Sintong Waterflood · API 5L Gr. B · Sch STD</p>
+<form id="frm" novalidate><section class="card">
+<label>Ukuran pipa (NPS)</label><div class="seg" id="seg"></div>
+<div class="two">
+<div><label for="l">Panjang L</label><div class="in"><input id="l" inputmode="decimal"><span>m</span></div></div>
+<div><label for="d">Derajat rencana</label><div class="in"><input id="d" inputmode="decimal"><span>°</span></div></div>
+</div><button class="go" type="submit">Calculate</button></section></form>
+<div id="msg" class="tip" hidden>Isi panjang dan derajat dengan angka lebih dari 0.</div>
+<div id="out" hidden>
+<div id="st" class="status"></div>
+<div id="tip" class="tip" hidden></div>
+<section class="card">
+<svg viewBox="0 0 360 92" aria-label="Sketsa lengkung pipa, tidak berskala">
+<path d="M22 28 Q180 100 338 28" fill="none" stroke="#123a6b" stroke-width="12" stroke-linecap="round"/>
+<path d="M22 28 Q180 100 338 28" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text id="sl" x="180" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#0f1e33"></text>
+<text id="sd" x="180" y="26" text-anchor="middle" font-size="13" font-weight="700" fill="#0f1e33"></text>
+</svg>
+<div class="row"><span>Derajat maksimum</span><strong id="mx"></strong></div>
+<div class="row"><span>Radius minimum</span><strong id="r"></strong></div>
+<div class="row"><span>Panjang minimum</span><strong id="lm"></strong></div>
+</section></div>
+<section class="card"><details><summary>Dasar hitungan</summary>
+<p style="margin-top:8px">R = 3·E·r / (2·Sa)<br>θ maks = (L / R)·180/π<br>E = 200.000 MPa · SMYS = 245 MPa · Sa = 0,8 SMYS</p></details></section>
+<p class="note">Cek tegangan lentur saja.<br>Tekanan, temperatur, dan penahan pipa belum dihitung.</p>
+<p class="ref"><b>Referensi:</b> Geometri Busur Lingkaran &amp; Pipeline Rules of Thumb Handbook untuk metode perhitungan sudut terhadap panjang pipa, serta ASME B31.4 / B31.8</p>
+<p class="note" style="margin-top:10px;font-weight:700">© 2026 KSO Nindya WIKA</p>
+</main>
+<script>
+const OD={4:114.3,6:168.3,8:219.1,10:273.0},E=200000,SA=0.8*245;
+let nps=4;
+const $=i=>document.getElementById(i);
+const num=s=>{const v=Number(String(s).trim().replace(',','.'));return Number.isFinite(v)&&v>0?v:null};
+const f=v=>v.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+const down=v=>Math.floor(v*100+1e-9)/100, up=v=>Math.ceil(v*100-1e-9)/100;
+function calc(n,L,d){
+  const R=3*E*(OD[n]/2/1000)/(2*SA);
+  const max=L===null?null:L/R*180/Math.PI;
+  const lmin=d===null?null:d*Math.PI/180*R;
+  return {R,max,lmin,ok:(max===null||d===null)?null:d<=max};
+}
+function render(){
+  const L=num($('l').value),d=num($('d').value),x=calc(nps,L,d);
+  [...$('seg').children].forEach(b=>b.classList.toggle('on',+b.dataset.n===nps));
+  const st=$('st');
+  st.className='status '+(x.ok===null?'idle':x.ok?'ok':'no');
+  st.innerHTML=x.ok===null?'<b>Isi panjang & derajat</b><small>Angka harus lebih dari 0</small>'
+    :x.ok?`<b>✓ BISA natural bending</b><small>Rencana ${f(d)}° masih di bawah maksimum ${f(down(x.max))}°</small>`
+    :`<b>✕ TIDAK BISA</b><small>Rencana ${f(d)}° melebihi maksimum ${f(down(x.max))}°</small>`;
+  $('tip').hidden=x.ok!==false;
+  if(x.ok===false)$('tip').innerHTML=`Opsi: panjang dibuat <b>≥ ${f(up(x.lmin))} m</b>, atau derajat diturunkan <b>≤ ${f(down(x.max))}°</b>.`;
+  $('mx').textContent=x.max===null?'–':f(down(x.max))+'°';
+  $('r').textContent=f(x.R)+' m';
+  $('lm').textContent=x.lmin===null?'–':f(up(x.lmin))+' m';
+  $('sl').textContent=L===null?'L':'L = '+f(L)+' m';
+  $('sd').textContent=d===null?'θ':'θ = '+f(d)+'°';
+}
+for(const n of [4,6,8,10]){const b=document.createElement('button');b.type='button';b.textContent=n+'"';b.dataset.n=n;b.onclick=()=>{nps=n;reset()};$('seg').appendChild(b)}
+function mark(){[...$('seg').children].forEach(b=>b.classList.toggle('on',+b.dataset.n===nps))}
+function reset(){mark();$('out').hidden=true;$('msg').hidden=true}
+$('l').oninput=$('d').oninput=reset;
+$('frm').onsubmit=e=>{e.preventDefault();const valid=num($('l').value)!==null&&num($('d').value)!==null;$('msg').hidden=valid;$('out').hidden=!valid;if(valid){render();$('st').scrollIntoView({behavior:'smooth',block:'nearest'})}};
+const q=new URLSearchParams(location.search);
+nps=OD[q.get('nps')]?+q.get('nps'):4;$('l').value=q.get('l')||'';$('d').value=q.get('d')||'';reset();
+</script></body></html>
